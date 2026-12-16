@@ -3,7 +3,7 @@ let allBases = [];
 let allQuestions = [];
 let currentFilter = 'all';
 
-const MAIN_BASES = ['ПТБ', 'ППБ', 'ПТЭ', 'ПЭП', 'ГО ЧС'];
+const MAIN_BASES = ['ПТБ', 'ППБ', 'ПТЭ'];
 
 document.addEventListener('DOMContentLoaded', function() {
     setupEventListeners();
@@ -12,25 +12,21 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function setupEventListeners() {
     document.getElementById('toggleSettingsBtn')?.addEventListener('click', () => {
-        const modal = document.getElementById('infoModal');
-        if (modal) modal.style.display = 'flex';
+        document.getElementById('infoModal').style.display = 'flex';
     });
-
     document.getElementById('closeInfoBtn')?.addEventListener('click', () => {
-        const modal = document.getElementById('infoModal');
-        if (modal) modal.style.display = 'none';
+        document.getElementById('infoModal').style.display = 'none';
     });
 
-    document.getElementById('baseSelect')?.addEventListener('change', (e) => {
+    document.getElementById('baseSelect').addEventListener('change', (e) => {
         if (e.target.value) switchBase(e.target.value);
     });
 
-    document.getElementById('searchInput')?.addEventListener('input', loadQuestions);
+    document.getElementById('searchInput').addEventListener('input', loadQuestions);
 
     document.getElementById('infoModal')?.addEventListener('click', (e) => {
-        const modal = document.getElementById('infoModal');
-        if (modal && e.target === modal) {
-            modal.style.display = 'none';
+        if (e.target === document.getElementById('infoModal')) {
+            document.getElementById('infoModal').style.display = 'none';
         }
     });
 
@@ -47,7 +43,7 @@ function setupEventListeners() {
     });
 
     let lastTap = 0;
-    document.addEventListener('touchend', function(e) {
+    document.addEventListener('touchend', function (e) {
         let currentTime = new Date().getTime();
         let tapLength = currentTime - lastTap;
         if (tapLength < 300 && tapLength > 0) {
@@ -70,18 +66,21 @@ async function loadBasesFromGitHub() {
                 let questions = await response.json();
                 localStorage.setItem(`base_${baseName}`, JSON.stringify(questions));
                 allBases.push(baseName);
-            } catch (e) {
+            } catch(e) {
                 console.warn(`❌ Не удалось загрузить базу: ${baseName}`, e);
             }
         }
 
         allBases.sort((a, b) => a.localeCompare(b, 'ru'));
 
+        // Сначала пытаемся восстановить текущую базу
         let savedBase = localStorage.getItem('currentBase');
-
+        
+        // Проверяем, есть ли сохранённая база в списке
         if (savedBase && allBases.includes(savedBase)) {
             currentBase = savedBase;
         } else {
+            // Если нет — пробуем найти ПТБ, ППБ, ПТЭ (в порядке приоритета)
             let mainFound = MAIN_BASES.find(b => allBases.includes(b));
             if (mainFound) {
                 currentBase = mainFound;
@@ -93,29 +92,27 @@ async function loadBasesFromGitHub() {
         if (currentBase) {
             const saved = localStorage.getItem(`base_${currentBase}`);
             allQuestions = saved ? JSON.parse(saved) : [];
-            currentFilter = 'all';
-            renderSourceFilter();
             loadQuestions();
         }
 
         renderBaseSelect();
         updateTopButtons();
-    } catch (e) {
+
+    } catch(e) {
         console.warn('⚠️ Не удалось загрузить per/bases/index.json', e);
+        // Пробуем стандартные базы из корня
         for (let baseName of MAIN_BASES) {
             try {
                 let response = await fetch(`bases/${baseName}.json`);
                 let questions = await response.json();
                 localStorage.setItem(`base_${baseName}`, JSON.stringify(questions));
                 allBases.push(baseName);
-            } catch (err) {}
+            } catch(e) {}
         }
         if (allBases.length > 0) {
             currentBase = allBases[0];
             const saved = localStorage.getItem(`base_${currentBase}`);
             allQuestions = saved ? JSON.parse(saved) : [];
-            currentFilter = 'all';
-            renderSourceFilter();
             loadQuestions();
         }
         renderBaseSelect();
@@ -123,10 +120,12 @@ async function loadBasesFromGitHub() {
     }
 }
 
+// ===== ОТРИСОВКА СПИСКА БАЗ (ТОЛЬКО ДОПОЛНИТЕЛЬНЫЕ) =====
 function renderBaseSelect() {
     let select = document.getElementById('baseSelect');
     if (!select) return;
 
+    // Исключаем основные базы из выпадающего списка
     const extraBases = allBases.filter(b => !MAIN_BASES.includes(b));
 
     if (extraBases.length === 0) {
@@ -165,9 +164,7 @@ function switchBase(baseName) {
     renderSourceFilter();
 
     const select = document.getElementById('baseSelect');
-    if (select) {
-        select.value = MAIN_BASES.includes(currentBase) ? '' : currentBase;
-    }
+    if (select) select.value = currentBase;
 
     updateTopButtons();
     loadQuestions();
@@ -188,10 +185,11 @@ function renderSourceFilter() {
     if (!filterBar) return;
 
     if (sources.length === 0) {
-        filterBar.innerHTML = `<button class="filter-btn active" data-source="all">📋 Все</button>`;
+        filterBar.style.display = 'none';
         return;
     }
 
+    filterBar.style.display = 'flex';
     let html = `<button class="filter-btn ${currentFilter === 'all' ? 'active' : ''}" data-source="all">📋 Все</button>`;
 
     sources.forEach(source => {
@@ -231,14 +229,14 @@ function formatAnswer(question, highlightWords) {
                     if (highlightWords && highlightWords.length > 0) {
                         cleanText = highlightText(cleanText, highlightWords);
                     }
-                    html += `<div class="answer-correct">✅ ${cleanText}</div>`;
+                    html += `<div class="answer-correct">✅ ${cleanText}</div>';
                 }
             });
         } else {
             if (highlightWords && highlightWords.length > 0) {
                 text = highlightText(text, highlightWords);
             }
-            html += `<div class="answer-correct">✅ ${text}</div>`;
+            html += `<div class="answer-correct">✅ ${text}</div>';
         }
     }
     return html;
@@ -335,7 +333,7 @@ function loadQuestions() {
             if (!shownSources[cleanSource]) {
                 sourceCounter++;
                 shownSources[cleanSource] = sourceCounter;
-                sourceContent = `<span class="source" data-full="${q.source}" data-index="${shownSources[cleanSource]}" onclick="toggleSource(this)">[${q.source}]</span>`;
+                sourceContent = `<span class="source">[${q.source}]</span>`;
             } else {
                 sourceContent = `<span class="source short-source" data-full="${q.source}" data-index="${shownSources[cleanSource]}" onclick="toggleSource(this)">[Источник ${shownSources[cleanSource]} ↩]</span>`;
             }
